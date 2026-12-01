@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
@@ -56,8 +57,27 @@ function toSqlInput(value: unknown): SQLInputValue {
 }
 
 function resolveDbPath(): string {
-  const configured = process.env.FLOWFORGE_DB_PATH?.trim();
-  if (configured) return configured;
+  const configured = (
+    process.env.FLOWFORGE_DB_PATH ??
+    process.env.DATABASE_URL ??
+    ""
+  ).trim();
+  if (/^postgres(?:ql)?:\/\//i.test(configured)) {
+    throw new Error(
+      "Unsupported DATABASE_URL protocol (postgres://). FlowForge DAG runs on node:sqlite WAL — use a local file path (e.g. ./data/flowforge.db) or :memory:.",
+    );
+  }
+  if (configured === ":memory:" || configured === "file::memory:") {
+    return ":memory:";
+  }
+  if (configured) {
+    const cleaned = configured.startsWith("file:")
+      ? configured.slice(5)
+      : configured;
+    return path.isAbsolute(cleaned)
+      ? cleaned
+      : path.resolve(process.cwd(), cleaned);
+  }
   return path.resolve(process.cwd(), "flowforge.db");
 }
 
@@ -130,6 +150,9 @@ function getOrCreateState(): DbState {
   }
   if (globalForDb.__flowforgeDb) {
     globalForDb.__flowforgeDb.sqlite.close();
+  }
+  if (targetPath !== ":memory:") {
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
   }
   const sqlite = new DatabaseSync(targetPath);
   initSchema(sqlite);

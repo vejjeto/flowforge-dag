@@ -24,7 +24,7 @@ flowchart LR
   API --> Engine["Ejecutor Paralelo por Niveles Kahn + Checkpoint Replay"]
   MCP --> Engine
   Engine --> Nodes["Nodos: Trigger, Condition (AST), Transform, HTTP (Anti-SSRF), AI Summary, Log"]
-  Engine --> DB["Drizzle ORM + SQLite (node:sqlite) / Postgres 17"]
+  Engine --> DB["Drizzle ORM + SQLite WAL (node:sqlite)"]
 ```
 
 ---
@@ -68,8 +68,14 @@ También está disponible vía HTTP JSON-RPC 2.0 en `POST http://localhost:3006/
 
 ---
 
+## Despliegue y Persistencia
+
+Usa **`node:sqlite` en modo WAL** con `Dockerfile` multi-stage y `docker-compose.yml` con volumen persistente `/app/data` (`docker compose up --build`). Despliega en **Fly.io, Railway o Render** con disco persistente (no serverless efímero sin migrar el almacenamiento a una BD gestionada).
+
+---
+
 ## Trade-offs Honestos (100 → 100k Ejecuciones)
 
-1. **SQLite local vs. PostgreSQL 17**: SQLite `node:sqlite` en modo WAL brinda latencia cero en desarrollo y pruebas; flujos concurrentes distribuidos deben apuntar Drizzle a PostgreSQL (`docker-compose.yml` + `src/db/schema.pg.ts`).
+1. **SQLite WAL local vs. PostgreSQL distribuido**: SQLite `node:sqlite` en modo WAL brinda latencia cero en desarrollo y despliegues de instancia única con volumen persistente; flujos concurrentes multi-réplica requerirían migrar el adaptador Drizzle a PostgreSQL.
 2. **Ejecución en proceso vs. workers distribuidos**: Correr oleadas `Promise.allSettled` dentro del Route Handler simplifica SSE en tiempo real; nodos HTTP lentos a escala de 100k ejecuciones requieren colas dedicadas (BullMQ/Temporal) con reintentos por nodo.
 3. **Fallback heurístico local de `AiSummaryNode`**: Garantiza demos offline deterministas cuando faltan `OPENAI_API_KEY`/`GEMINI_API_KEY`, mientras en producción puede activarse cualquier proveedor LLM con salida estructurada Zod.
