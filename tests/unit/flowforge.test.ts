@@ -568,4 +568,60 @@ describe("FlowForge Core DAG, Parallel Levels, Replay & MCP", () => {
       expect(translations.en[k].trim().length).toBeGreaterThan(0);
     }
   });
+
+  it("blocks SSRF redirects in HttpRequestNode and enforces global execution timeout", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: "http://169.254.169.254/latest/meta-data/" },
+      })) as typeof fetch;
+
+    try {
+      await expect(
+        executeHttpRequestNode(
+          {
+            nodeType: "http",
+            label: "Redirect SSRF",
+            method: "GET",
+            url: "https://93.184.216.34/redirect",
+          },
+          {},
+        ),
+      ).rejects.toThrow(/SSRF|private|link-local|blocked/i);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+
+    const slowFetch = (async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as typeof fetch;
+    globalThis.fetch = slowFetch;
+    try {
+      const timedOut = await executeWorkflowGraph({
+        nodes: [
+          makeNode("t-slow", {
+            nodeType: "trigger",
+            label: "Trigger",
+            payload: {},
+          }),
+          makeNode("h-slow", {
+            nodeType: "http",
+            label: "Slow HTTP",
+            method: "GET",
+            url: "https://93.184.216.34/slow",
+          }),
+        ],
+        edges: [{ id: "e-slow", source: "t-slow", target: "h-slow" }],
+        globalTimeoutMs: 30,
+      });
+      expect(timedOut.status).toBe("failed");
+      expect(
+        timedOut.nodeLogs.find((l) => l.nodeId === "h-slow")?.errorMessage,
+      ).toContain("global timeout");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });

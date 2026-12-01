@@ -11,10 +11,13 @@ export type ExecutionStreamEvent =
   | { type: "node:start"; nodeId: string; nodeType: string }
   | { type: "node:complete"; log: NodeExecutionLogRecord };
 
+export const DEFAULT_GLOBAL_TIMEOUT_MS = 15_000;
+
 export interface ExecuteWorkflowOptions {
   nodes: FlowNode[];
   edges: FlowEdge[];
   triggerPayload?: Record<string, unknown>;
+  globalTimeoutMs?: number;
   onEvent?: (event: ExecutionStreamEvent) => void;
 }
 
@@ -24,6 +27,7 @@ export interface ReplayFromNodeOptions {
   targetNodeId: string;
   previousLogs: NodeExecutionLogRecord[];
   triggerPayload?: Record<string, unknown>;
+  globalTimeoutMs?: number;
   onEvent?: (event: ExecutionStreamEvent) => void;
 }
 
@@ -114,6 +118,30 @@ function buildInvalidDagResult(
   };
 }
 
+async function withDeadline<T>(
+  promise: Promise<T>,
+  remainingMs: number,
+  timeoutMessage: string,
+): Promise<T> {
+  if (remainingMs <= 0) {
+    throw new Error(timeoutMessage);
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(timeoutMessage)),
+          remainingMs,
+        );
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 async function executeLevelNodes(params: {
   levelIds: string[];
   nodeMap: Map<string, FlowNode>;
@@ -122,6 +150,8 @@ async function executeLevelNodes(params: {
   activatedEdges: Set<string>;
   nodeOutputs: Map<string, Record<string, unknown>>;
   triggerPayload: Record<string, unknown>;
+  deadlineMs: number;
+  globalTimeoutMs: number;
   onEvent?: (event: ExecutionStreamEvent) => void;
 }): Promise<{ logs: NodeExecutionLogRecord[]; hasFailure: boolean }> {
   const {
@@ -132,6 +162,8 @@ async function executeLevelNodes(params: {
     activatedEdges,
     nodeOutputs,
     triggerPayload,
+    deadlineMs,
+    globalTimeoutMs,
     onEvent,
   } = params;
 
@@ -184,7 +216,12 @@ async function executeLevelNodes(params: {
   const settled = await Promise.allSettled(
     runnableNodes.map(async ({ node, input }) => {
       const nodeStart = performance.now();
-      const result = await dispatchNodeExecution(node, input);
+      const remainingMs = Math.max(0, deadlineMs - performance.now());
+      const result = await withDeadline(
+        dispatchNodeExecution(node, input),
+        remainingMs,
+        `Workflow execution exceeded global timeout (${globalTimeoutMs}ms)`,
+      );
       return {
         node,
         input,
@@ -261,6 +298,8 @@ export async function executeWorkflowGraph(
   const nodeOutputs = new Map<string, Record<string, unknown>>();
   const nodeLogs: NodeExecutionLogRecord[] = [];
   const triggerPayload = options.triggerPayload ?? {};
+  const globalTimeoutMs = options.globalTimeoutMs ?? DEFAULT_GLOBAL_TIMEOUT_MS;
+  const deadlineMs = startAll + globalTimeoutMs;
   let hasFailure = false;
 
   for (const levelIds of levels) {
@@ -272,6 +311,8 @@ export async function executeWorkflowGraph(
       activatedEdges,
       nodeOutputs,
       triggerPayload,
+      deadlineMs,
+      globalTimeoutMs,
       ...(options.onEvent ? { onEvent: options.onEvent } : {}),
     });
     nodeLogs.push(...levelResult.logs);
@@ -338,6 +379,8 @@ export async function replayFromNode(
   const nodeOutputs = new Map<string, Record<string, unknown>>();
   const nodeLogs: NodeExecutionLogRecord[] = [];
   const triggerPayload = options.triggerPayload ?? {};
+  const globalTimeoutMs = options.globalTimeoutMs ?? DEFAULT_GLOBAL_TIMEOUT_MS;
+  const deadlineMs = startAll + globalTimeoutMs;
   let hasFailure = false;
 
   for (const levelIds of levels) {
@@ -379,6 +422,8 @@ export async function replayFromNode(
         activatedEdges,
         nodeOutputs,
         triggerPayload,
+        deadlineMs,
+        globalTimeoutMs,
         ...(options.onEvent ? { onEvent: options.onEvent } : {}),
       });
       nodeLogs.push(...levelResult.logs);

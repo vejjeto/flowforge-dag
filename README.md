@@ -49,6 +49,25 @@ Abre `http://localhost:3006` (o `http://localhost:3006/demo` para ejecutar un fl
 
 ---
 
+## Conectar Servidor MCP (Claude Desktop / Cursor)
+
+Añade esta configuración a `claude_desktop_config.json` o `.cursor/mcp.json` (ajustando la ruta al repositorio):
+
+```json
+{
+  "mcpServers": {
+    "flowforge-dag": {
+      "command": "npx",
+      "args": ["tsx", "/ruta/a/flowforge-dag/src/mcp/server.ts"]
+    }
+  }
+}
+```
+
+También está disponible vía HTTP JSON-RPC 2.0 en `POST http://localhost:3006/api/mcp`.
+
+---
+
 ## Trade-offs Honestos (100 → 100k Ejecuciones)
 
 1. **SQLite local vs. PostgreSQL 17**: SQLite `node:sqlite` en modo WAL brinda latencia cero en desarrollo y pruebas; flujos concurrentes distribuidos deben apuntar Drizzle a PostgreSQL (`docker-compose.yml` + `src/db/schema.pg.ts`).

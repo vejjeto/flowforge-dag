@@ -4,10 +4,12 @@ import { UiButton } from "@/components/ui/button";
 import { HealthBadge } from "@/components/ui/health-badge";
 import { LanguageToggle } from "@/components/ui/language-toggle";
 import { useUiToast } from "@/components/ui/toast-provider";
-import type {
-  FlowNodeType,
-  NodeExecutionLogRecord,
-  WorkflowRecord,
+import {
+  FlowEdgeSchema,
+  FlowNodeSchema,
+  type FlowNodeType,
+  type NodeExecutionLogRecord,
+  type WorkflowRecord,
 } from "@/contracts/workflow";
 import { useLocale } from "@/lib/i18n";
 import { toContractGraph, useWorkflowStore } from "@/store/workflow-store";
@@ -24,6 +26,7 @@ import {
 import {
   AlertTriangle,
   BookOpen,
+  Download,
   FolderKanban,
   LayoutGrid,
   Moon,
@@ -35,10 +38,12 @@ import {
   Sun,
   Terminal,
   Undo2,
+  Upload,
   Workflow,
 } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
+import { z } from "zod";
 import { FlowNodeCard } from "./flow-node";
 import { McpInspectorModal } from "./mcp-inspector-modal";
 import { NodeInspectorDrawer } from "./node-inspector";
@@ -263,6 +268,67 @@ export function StudioWorkspace({
   const [triggerPayloadText, setTriggerPayloadText] = React.useState("{}");
   const [mcpOpen, setMcpOpen] = React.useState(false);
   const autoRanRef = React.useRef(false);
+  const importInputRef = React.useRef<HTMLInputElement | null>(null);
+  const workflowDescription = useWorkflowStore((s) => s.workflowDescription);
+
+  const handleExportJson = () => {
+    const contract = toContractGraph(nodes, edges);
+    const payload = {
+      name: workflowName || "flowforge-workflow",
+      description: workflowDescription,
+      nodes: contract.nodes,
+      edges: contract.edges,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${(workflowName || "workflow").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    pushToast({ title: "Workflow exportado en JSON", variant: "success" });
+  };
+
+  const handleImportJson = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const raw: unknown = JSON.parse(text);
+      const ImportSchema = z.object({
+        name: z.string().min(1).max(120).optional(),
+        description: z.string().max(500).optional(),
+        nodes: z.array(FlowNodeSchema).min(1),
+        edges: z.array(FlowEdgeSchema).default([]),
+      });
+      const parsed = ImportSchema.safeParse(raw);
+      if (!parsed.success) {
+        throw new Error("El JSON no cumple el esquema de FlowForge");
+      }
+      const now = new Date().toISOString();
+      loadWorkflow({
+        id: workflowId || "imported-workflow",
+        name: parsed.data.name ?? workflowName ?? "Imported Workflow",
+        description: parsed.data.description ?? "",
+        nodes: parsed.data.nodes,
+        edges: parsed.data.edges,
+        isDemo: false,
+        updatedAt: now,
+      });
+      pushToast({ title: "Workflow importado desde JSON", variant: "success" });
+    } catch (err) {
+      pushToast({
+        title: "Error al importar JSON",
+        description: err instanceof Error ? err.message : undefined,
+        variant: "error",
+      });
+    }
+  };
 
   React.useEffect(() => {
     const list = workflowsQuery.data;
@@ -522,6 +588,31 @@ export function StudioWorkspace({
             <Save className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">{t.save}</span>
           </UiButton>
+          <UiButton
+            variant="outline"
+            size="sm"
+            onClick={handleExportJson}
+            title={t.exportJson}
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span className="hidden xl:inline">{t.exportJson}</span>
+          </UiButton>
+          <UiButton
+            variant="outline"
+            size="sm"
+            onClick={() => importInputRef.current?.click()}
+            title={t.importJson}
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span className="hidden xl:inline">{t.importJson}</span>
+          </UiButton>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleImportJson}
+            className="hidden"
+          />
           <UiButton
             data-testid="run-demo-btn"
             variant="primary"
