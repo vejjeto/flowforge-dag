@@ -3,9 +3,22 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "FlowForge — Visual DAG Automation Editor",
+  title: "FlowForge DAG — Editor Visual de Automatizaciones & Servidor MCP",
   description:
-    "Editor visual de automatizaciones basado en grafos acíclicos dirigidos (DAG) con ordenamiento topológico Kahn y sandbox de ejecución en vivo.",
+    "Estudio visual de automatizaciones sobre grafos DAG con niveles paralelos Kahn, replay desde checkpoint y servidor MCP JSON-RPC 2.0.",
+  openGraph: {
+    title: "FlowForge DAG — Editor Visual de Automatizaciones & Servidor MCP",
+    description:
+      "Estudio visual de automatizaciones sobre grafos DAG con niveles paralelos Kahn, replay desde checkpoint y servidor MCP JSON-RPC 2.0.",
+    type: "website",
+    locale: "es_ES",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "FlowForge DAG — Editor Visual de Automatizaciones & Servidor MCP",
+    description:
+      "Estudio visual de automatizaciones sobre grafos DAG con niveles paralelos Kahn, replay desde checkpoint y servidor MCP JSON-RPC 2.0.",
+  },
 };
 
 const ZERO_FOUC_THEME_SCRIPT = `

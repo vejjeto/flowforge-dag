@@ -34,7 +34,7 @@ export function HealthBadge() {
       }`}
     >
       <span
-        className={`h-1.5 w-1.5 rounded-full ${isOk ? "bg-emerald-500" : "bg-rose-500"}`}
+        className={`h-1.5 w-1.5 rounded-full ${isOk ? "bg-emerald-500 status-live-dot text-emerald-500" : "bg-rose-500"}`}
       />
       {isOk ? "API OK" : "Offline"}
     </span>

@@ -155,6 +155,14 @@ function getOrCreateState(): DbState {
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
   }
   const sqlite = new DatabaseSync(targetPath);
+  sqlite.exec(
+    "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA temp_store = MEMORY;",
+  );
+  if (targetPath !== ":memory:") {
+    sqlite.exec(
+      "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA cache_size = -16000; PRAGMA journal_size_limit = 67108864;",
+    );
+  }
   initSchema(sqlite);
   const db = createDrizzleSqlite(sqlite);
   const state: DbState = { sqlite, db, dbPath: targetPath, seeded: false };

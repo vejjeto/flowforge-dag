@@ -41,13 +41,21 @@ import {
   Upload,
   Workflow,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import * as React from "react";
 import { z } from "zod";
 import { FlowNodeCard } from "./flow-node";
-import { McpInspectorModal } from "./mcp-inspector-modal";
-import { NodeInspectorDrawer } from "./node-inspector";
 import { NODE_TYPE_LIST } from "./node-meta";
+
+const McpInspectorModal = dynamic(
+  () => import("./mcp-inspector-modal").then((m) => m.McpInspectorModal),
+  { ssr: false },
+);
+const NodeInspectorDrawer = dynamic(
+  () => import("./node-inspector").then((m) => m.NodeInspectorDrawer),
+  { ssr: false },
+);
 
 const nodeTypes = { flowNode: FlowNodeCard };
 
