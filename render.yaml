@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: flowforge-dag
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: flowforge-dag-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3006"
+      - key: FLOWFORGE_DB_PATH
+        value: "/app/data/flowforge.db"
