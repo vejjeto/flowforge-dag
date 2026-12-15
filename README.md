@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/vejjeto/flowforge-dag/actions/workflows/ci.yml/badge.svg)](https://github.com/vejjeto/flowforge-dag/actions/workflows/ci.yml)
 
+![Vista previa de FlowForge DAG en modo oscuro](./docs/preview.png)
+
 **FlowForge DAG** es un estudio visual **standalone** para construir y ejecutar flujos de automatización sobre **Grafos Dirigidos Acíclicos (DAG)** con React Flow (`@xyflow/react`), ejecución paralela por niveles topológicos de Kahn, *checkpointing* y re-ejecución desde nodo fallido, nodos HTTP protegidos contra SSRF y un servidor **Model Context Protocol (MCP)** integrado (`POST /api/mcp` + stdio).
 
 ## Qué hace este proyecto
@@ -12,6 +14,7 @@
 - **Demo interactiva en 1 clic**: `/demo`
 - **Flujos e historial de ejecuciones**: `/workflows`
 - **Documentación OpenAPI 3.1**: `/api/docs`
+- **Observabilidad**: `/api/health` (liveness), `/api/ready` (readiness BD), `/api/metrics` (Prometheus) y hook OpenTelemetry (`src/instrumentation.ts`)
 
 ---
 
